@@ -19,7 +19,7 @@ test('shared schema, database constraints and tenant isolation',async t=>{
   // teste passava contra um esquema que ja nao existia. Agora le a pasta,
   // com o mesmo filtro do empacotador.
   const { readdir } = await import('node:fs/promises');
-  const pasta = new URL('../supabase/migrations/', import.meta.url);
+  const pasta = new URL('../db/migrations/', import.meta.url);
   for (const nome of (await readdir(pasta)).filter(n=>/^\d+_[a-z0-9_]+\.sql$/.test(n)).sort()) {
     await db.exec(await readFile(new URL(nome, pasta),'utf8'));
   }

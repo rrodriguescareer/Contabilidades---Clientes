@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Cliente } from './bd';
 import { ownerSession } from './auth';
 import { enviarEmail } from './email';
 import { lerFicha } from './empresa-ficha';
@@ -34,7 +34,7 @@ async function empresaDoForm(form: FormData) {
 }
 
 /** Avisa por email as pessoas com acesso ativo à empresa. Nunca falha. */
-async function avisarClientes(client: SupabaseClient, empresa: string, chave: string, assunto: string, titulo: string, paragrafos: string[], caminho: string) {
+async function avisarClientes(client: Cliente, empresa: string, chave: string, assunto: string, titulo: string, paragrafos: string[], caminho: string) {
   const { data: e } = await client.from('companies').select('name,company_users(active,profile:profiles(email))').eq('id', empresa).maybeSingle();
   type Ligacao = { active: boolean; profile: { email: string } | null };
   for (const l of ((e?.company_users ?? []) as unknown as Ligacao[]).filter((x) => x.active && x.profile?.email)) {
@@ -47,7 +47,7 @@ async function avisarClientes(client: SupabaseClient, empresa: string, chave: st
 }
 
 /** Um ficheiro do contabilista (recibos ou guia): sem conversão, até 10 MB. */
-async function carregar(client: SupabaseClient, empresa: string, contexto: 'recibos' | 'guia', ref: string, ficheiro: File) {
+async function carregar(client: Cliente, empresa: string, contexto: 'recibos' | 'guia', ref: string, ficheiro: File) {
   if (ficheiro.size > 10 * 1024 * 1024) return { erro: `${ficheiro.name}: tem mais de 10 MB.` };
   const bytes = new Uint8Array(await ficheiro.arrayBuffer());
   const mime = tipoReal(bytes);
@@ -63,7 +63,7 @@ async function carregar(client: SupabaseClient, empresa: string, contexto: 'reci
   return { ok: true as const, id: p.id as string };
 }
 
-async function apagarFicheiros(client: SupabaseClient, ids: { id: string; caminho: string }[]) {
+async function apagarFicheiros(client: Cliente, ids: { id: string; caminho: string }[]) {
   if (!ids.length) return;
   await client.storage.from(BUCKET).remove(ids.map((f) => f.caminho));
   for (const f of ids) await client.rpc('apagar_ficheiro_empresa', { ficheiro: f.id });
@@ -215,15 +215,9 @@ export async function concluirRecibos(empresa: string, mes: string, ref: string,
 }
 
 /** Confirma pelos primeiros bytes que o que chegou ao Storage é um PDF. */
-async function ePdf(client: SupabaseClient, caminho: string) {
-  const { data } = await client.storage.from(BUCKET).createSignedUrl(caminho, 60);
-  if (!data?.signedUrl) return false;
-  const r = await fetch(data.signedUrl, { headers: { Range: 'bytes=0-15' }, cache: 'no-store' }).catch(() => null);
-  if (!r?.ok || !r.body) return false;
-  const leitor = r.body.getReader();
-  const { value } = await leitor.read();
-  void leitor.cancel().catch(() => {});
-  return Boolean(value) && tipoReal(value!) === 'application/pdf';
+async function ePdf(client: Cliente, caminho: string) {
+  const inicio = await client.storage.from(BUCKET).primeirosBytes(caminho);
+  return Boolean(inicio) && tipoReal(inicio!) === 'application/pdf';
 }
 
 /* ------------------------------------------------------------ impostos */

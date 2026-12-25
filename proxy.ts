@@ -1,37 +1,42 @@
-import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { renovarSessao, sessaoDoCodigo } from './lib/bd';
 import { configuration } from './lib/public-config';
-import { opcoesDosCookies } from './lib/cookies-partilhados';
-export async function proxy(request: NextRequest) {
-  const config=configuration();
-  let response = NextResponse.next({ request });
-  if (!config) return response;
-  const {url,key}=config;
-  const client = createServerClient(url, key, { cookieOptions: opcoesDosCookies(), cookies: {
-    getAll: () => request.cookies.getAll(),
-    setAll: values => {
-      values.forEach(({name,value}) => request.cookies.set(name,value));
-      response = NextResponse.next({ request });
-      values.forEach(({name,value,options}) => response.cookies.set(name,value,options));
-    },
-  } });
-  // Renova os cookies. Quem autoriza mesmo é identity(), que verifica as
-  // reivindicações assinadas, e as políticas de RLS na base de dados.
-  const { data } = await client.auth.getSession();
+import { COOKIE, acertarCookies } from './lib/sessao-cookie';
 
-  // Sem sessão nenhuma, corta aqui. Se deixássemos a página correr, o Next já
-  // teria enviado o início do HTML quando o redirect() acontecesse, e o
-  // visitante via a página piscar antes de ser mandado para a entrada.
-  if (!data.session?.access_token) {
-    const entrada = new URL('/entrar', request.url);
+/** A sessão do cookie, conferida na base. Se a base não responder, deixa-se
+    seguir: a página trata do erro, em vez de se mandar a pessoa entrar de novo. */
+async function lerSessao(pedido: NextRequest) {
+  const codigo = pedido.cookies.get(COOKIE)?.value;
+  if (!codigo) return { sessao: null, prolongar: null };
+  try {
+    const sessao = await sessaoDoCodigo(codigo);
+    if (sessao?.renovar) await renovarSessao(sessao.id);
+    return { sessao, prolongar: sessao?.renovar ? codigo : null };
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'rr_proxy_sessao', erro: String((e as Error)?.message || e) }));
+    return { sessao: undefined, prolongar: null };
+  }
+}
+
+export async function proxy(request: NextRequest) {
+  if (!configuration()) return NextResponse.next({ request });
+  // Quem autoriza mesmo é identity(), com as regras da base de dados. Aqui só
+  // se corta quem não tem sessão, antes de a página começar a ser enviada.
+  const { sessao, prolongar } = await lerSessao(request);
+
+  if (sessao === null) {
+    const entrada = request.nextUrl.clone();
     const destino = request.nextUrl.pathname + request.nextUrl.search;
+    entrada.pathname = '/entrar';
+    entrada.search = '';
     if (destino && destino !== '/entrar') entrada.searchParams.set('destino', destino);
     const saida = NextResponse.redirect(entrada);
-    saida.headers.set('Cache-Control','private, no-store');
-    return saida;
+    saida.headers.set('Cache-Control', 'private, no-store');
+    return acertarCookies(request, saida, null);
   }
 
-  response.headers.set('Cache-Control','private, no-store');
-  return response;
+  const response = NextResponse.next({ request });
+  response.headers.set('Cache-Control', 'private, no-store');
+  return acertarCookies(request, response, prolongar);
 }
 export const config = { matcher: ['/app/:path*','/irs','/irs/:path*','/relatorio/:path*','/nova-password','/utilizadores','/empresas','/empresas/:path*','/descontos','/pagamentos','/configuracao','/faturacao','/precos','/avisos','/secretaria','/secretaria/:path*'] };

@@ -16,7 +16,7 @@ test('portal Clientes Empresa',async t=>{
   create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
   create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text not null,metadata jsonb);
   alter table storage.objects enable row level security;grant select,insert,delete on storage.objects to authenticated;`);
-  await db.exec(await readFile(new URL('../supabase/install.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../db/install.sql',import.meta.url),'utf8'));
   // O Storage grava o tipo e o tamanho do que recebe; aqui, o browser envia o anunciado.
   await db.exec(`create function storage.simular_metadata() returns trigger language plpgsql security definer set search_path='' as $f$
   begin

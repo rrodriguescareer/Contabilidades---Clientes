@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
-const sql=await readFile(new URL('../supabase/install.sql',import.meta.url),'utf8');
+const sql=await readFile(new URL('../db/install.sql',import.meta.url),'utf8');
 const STAFF='40000000-0000-4000-8000-000000000001',CLIENTE='40000000-0000-4000-8000-000000000002',OUTRO='40000000-0000-4000-8000-000000000003';
 const CONJUGE='41000000-0000-4000-8000-000000000002',FILHO='41000000-0000-4000-8000-000000000003';
 

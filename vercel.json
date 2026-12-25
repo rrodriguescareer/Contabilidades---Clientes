@@ -1,5 +1,5 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["arn1"],
-  "framework": "nextjs"
+  "redirects": [
+    { "source": "/(.*)", "destination": "https://gestao.rr-contabilidade.com/$1", "permanent": false }
+  ]
 }

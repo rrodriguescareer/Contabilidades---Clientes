@@ -2,9 +2,7 @@ import { createHash } from 'node:crypto';
 
 /* Rejeita palavras-passe que já apareceram em fugas de dados.
  *
- * O Supabase tem isto embutido, mas só no plano Pro. O mecanismo que ele usa
- * — a API Pwned Passwords do HaveIBeenPwned — é pública e gratuita, por isso
- * fazemos a verificação aqui.
+ * Usa a API Pwned Passwords do HaveIBeenPwned, pública e gratuita.
  *
  * A palavra-passe nunca sai daqui. Calcula-se o SHA-1, enviam-se apenas os
  * cinco primeiros caracteres do resultado, e o serviço devolve todos os
@@ -13,7 +11,7 @@ import { createHash } from 'node:crypto';
  * próprio serviço.
  *
  * O SHA-1 aqui não é para guardar nada: é o formato que a API exige. As
- * palavras-passe continuam guardadas pelo Supabase com bcrypt.
+ * palavras-passe continuam guardadas com bcrypt.
  *
  * Sem o guarda `server-only`: isto não toca em cookies nem em segredos, e quem
  * o chama já são ações `use server`. Sem o guarda, dá para testar em Node.

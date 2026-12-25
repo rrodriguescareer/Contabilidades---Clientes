@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Cliente } from './bd';
 import { adminClient } from './admin-client';
 import { ownerSession, session } from './auth';
 import { uuid } from './data';
@@ -243,7 +243,7 @@ export async function repetirEnvio(f: FormData) {
 
 /** Só pode haver um principal: tira-se o anterior e põe-se o novo. Se o
     segundo passo falhar, repõe-se o anterior. */
-async function tornarPrincipal(client: SupabaseClient, empresa: string, id: string) {
+async function tornarPrincipal(client: Cliente, empresa: string, id: string) {
   const { data: anterior } = await client.from('secretaria_contactos').select('id').eq('company_id', empresa).eq('principal', true).maybeSingle();
   if (anterior?.id === id) return true;
   if (anterior) await client.from('secretaria_contactos').update({ principal: false }).eq('id', anterior.id);

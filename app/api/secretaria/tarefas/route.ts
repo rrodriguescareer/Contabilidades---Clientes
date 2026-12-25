@@ -1,19 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminClient } from '@/lib/admin-client';
+import { conferir } from '@/lib/bd/cifra';
 import { enviarPedido, enviarResumoSemanal } from '@/lib/secretaria-envio';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-/* O relógio da Secretária. A base de dados chama isto de hora a hora, com uma
-   chave que só ela conhece (guarda-se o hash). Não recebe dados: faz apenas o
-   que já estava marcado. */
+/* O relógio da Secretária. O Coolify chama isto de hora a hora, de dentro do
+   próprio servidor (scripts/tarefas.mjs), com um bilhete assinado que dura um
+   minuto. Não recebe dados: faz apenas o que já estava marcado. */
 export async function POST(request: NextRequest) {
+  if (!conferir('tarefas', request.headers.get('x-rr-tarefas') || '')) return NextResponse.json({ erro: 'Sem acesso.' }, { status: 401 });
   const admin = adminClient();
-  const chave = request.headers.get('x-secretaria-chave') || '';
-  const { data: valida } = chave ? await admin.rpc('secretaria_chave_valida', { p_chave: chave }) : { data: false };
-  if (!valida) return NextResponse.json({ erro: 'Sem acesso.' }, { status: 401 });
-
   const { data, error } = await admin.rpc('secretaria_tarefas');
   if (error) {
     console.error(JSON.stringify({ event: 'rr_secretaria_tarefas', erro: error.message }));

@@ -54,7 +54,7 @@ export async function deleteUser(form:FormData){
   }
  }
 
- const {error:semAuth}=await adminClient().auth.admin.deleteUser(target,false);
+ const {error:semAuth}=await adminClient().auth.admin.deleteUser(target);
  if(semAuth&&!/not.?found/i.test(semAuth.message)){
   console.error(JSON.stringify({event:'rr_auth_por_apagar',erro:semAuth.message}));
   finish('/utilizadores','Os dados foram apagados, mas a autenticação não. Tente eliminar outra vez para a remover.',true);
@@ -113,7 +113,7 @@ export async function setAccountant(form:FormData){
 export async function inviteManagedUser(form:FormData){
  const {client}=await session();const email=text(form,'email').toLowerCase(),role=text(form,'role');
  if(!validEmail(email)||!['client','accountant'].includes(role)||!adminConfigured()||process.env.AUTH_EMAIL_BRANDING_READY!=='true')finish('/utilizadores','Confirme o email e as configurações de administração e envio de email.',true);
- const {siteUrl}=await import('./supabase');let origin=role==='accountant'?siteUrl():(process.env.NEXT_PUBLIC_EMPRESAS_URL||process.env.NEXT_PUBLIC_IRS_URL||'');
+ const {siteUrl}=await import('./base-de-dados');let origin=role==='accountant'?siteUrl():(process.env.NEXT_PUBLIC_EMPRESAS_URL||process.env.NEXT_PUBLIC_IRS_URL||'');
  try{const url=new URL(origin||'');if(url.protocol!=='https:')throw new Error();origin=url.origin;}catch{finish('/utilizadores','Configure o endereço público da gestão para contabilistas e do IRS ou Empresas para clientes.',true);}
  const {data,error}=await adminClient().auth.admin.inviteUserByEmail(email,{redirectTo:`${origin}/auth/callback?next=/nova-password`});
  if(error||!data.user)finish('/utilizadores','Não foi possível criar o convite. Confirme se o email já está registado.',true);
@@ -136,13 +136,9 @@ export async function setModuleAccess(form:FormData){
 export async function disableTwoFactor(form:FormData){
  const {user}=await session();const target=text(form,'user'),password=String(form.get('password')||'');
  if(!uuid(target)||!password||!adminConfigured())finish('/utilizadores','Indique a sua palavra-passe para confirmar.',true);
- const {createClient}=await import('@supabase/supabase-js');const {configuration}=await import('./public-config');
- const config=configuration();if(!config)finish('/utilizadores','Serviço indisponível.',true);
- const verificar=createClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false}});
- const {data:prova,error:errada}=await verificar.auth.signInWithPassword({email:user.email,password});
- if(errada||prova.user?.id!==user.id)finish('/utilizadores','Palavra-passe errada. Nada foi alterado.',true);
- await verificar.auth.signOut({scope:'local'});
  const admin=adminClient();
+ const {user:prova,error:errada}=await admin.auth.verificarPalavraPasse(user.email,password);
+ if(errada||prova?.id!==user.id)finish('/utilizadores','Palavra-passe errada. Nada foi alterado.',true);
  const {data:fatores}=await admin.auth.admin.mfa.listFactors({userId:target});
  for(const f of fatores?.factors??[])await admin.auth.admin.mfa.deleteFactor({id:f.id,userId:target});
  await admin.from('management_audit').insert({actor_id:user.id,target_id:target,action:'dois_fatores_desativado'});

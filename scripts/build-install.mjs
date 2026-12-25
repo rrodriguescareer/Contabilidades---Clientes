@@ -1,28 +1,28 @@
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 
-const directory=new URL('../supabase/migrations/',import.meta.url);
+const directory=new URL('../db/migrations/',import.meta.url);
 export async function buildInstallSql(){
  // Nome restrito de proposito: a sincronizacao da pasta Desktop cria copias
  // como "202610250010_espaco_vistas 2.sql", que o padrao antigo aceitava e
  // metia no pacote a seguir ao original, aplicando a migracao duas vezes.
  const names=(await readdir(directory)).filter(name=>/^\d+_[a-z0-9_]+\.sql$/.test(name)).sort();
- if(!names.length)throw new Error('Nenhuma migracao encontrada em supabase/migrations/');
+ if(!names.length)throw new Error('Nenhuma migracao encontrada em db/migrations/');
  const parts=[];
  for(const name of names){
   const sql=await readFile(new URL(name,directory),'utf8');
   if((sql.match(/^begin;\s*$/gmi)||[]).length!==1||(sql.match(/^commit;\s*$/gmi)||[]).length!==1)throw new Error(`Unexpected transaction boundaries in ${name}`);
   parts.push(`-- Source: ${name}\n${sql.replace(/^begin;\s*$/gmi,'').replace(/^commit;\s*$/gmi,'').trim()}`);
  }
- return `-- INSTALACAO INICIAL: executar o ficheiro completo no SQL Editor do Supabase.
+ return `-- ESQUEMA COMPLETO num so ficheiro, para os testes e para consulta.
+-- Numa base verdadeira quem aplica as migracoes e scripts/migrar.mjs.
 -- Gerado por npm run db:bundle. Inclui todas as migracoes, numa unica transacao.
--- Para uma instalacao existente, aplicar apenas as migracoes pendentes.
 begin;
 do $preflight$
 declare existing_table text;
 begin
  if to_regclass('auth.users') is null or to_regclass('storage.objects') is null then
-  raise exception 'Abra o SQL Editor do projeto Supabase correto; faltam Auth ou Storage.';
+  raise exception 'Falta a base (db/base.sql): os esquemas auth e storage.';
  end if;
  select name into existing_table from unnest(array[
   'profiles','staff_users','client_accounts','account_access','people','irs_cases','case_people',
@@ -54,7 +54,7 @@ begin;
 do $preflight$
 begin
  if to_regclass('public.profiles') is null or to_regclass('public.irs_cases') is null or to_regprocedure('public.create_irs_case(uuid,integer)') is null then
-  raise exception 'Falta a instalacao 001–004. Numa base vazia, execute supabase/install.sql.';
+  raise exception 'Falta a instalacao 001–004. Numa base vazia, execute db/install.sql.';
  end if;
  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='onboarding_completed_at') then
   raise exception 'A migracao 005 ja foi aplicada. A atualizacao foi interrompida sem alterar dados; aplique apenas as migracoes ainda pendentes.';
@@ -86,24 +86,24 @@ begin;
 do $update_current$
 begin
  if to_regclass('public.profiles') is null or to_regprocedure('public.create_irs_case(uuid,integer)') is null then
-  raise exception 'Falta a instalacao inicial 001–004. Numa base vazia use supabase/install.sql.';
+  raise exception 'Falta a instalacao inicial 001–004. Numa base vazia use db/install.sql.';
  end if;
 ${parts.join('\n\n')}
 end $update_current$;
 commit;
 select 'Atualizacao concluida.' as resultado,
 case
- when not exists(select 1 from auth.users where lower(email)='contabilidade.rubenrodrigues@gmail.com') then 'Falta criar a conta em Authentication > Users com o email do contabilista. A atualizacao nao cria palavras-passe.'
+ when not exists(select 1 from auth.users where lower(email)='contabilidade.rubenrodrigues@gmail.com') then 'Falta criar a conta com o email do contabilista. A atualizacao nao cria palavras-passe.'
  when not exists(select 1 from auth.users where lower(email)='contabilidade.rubenrodrigues@gmail.com' and email_confirmed_at is not null) then 'A conta existe, mas falta confirmar o email.'
- when exists(select 1 from public.profiles p join auth.users u on u.id=p.id where lower(u.email)='contabilidade.rubenrodrigues@gmail.com' and (p.disabled_at is not null or p.deleted_at is not null)) then 'O perfil do contabilista esta bloqueado ou eliminado. Reveja o estado no Supabase.'
+ when exists(select 1 from public.profiles p join auth.users u on u.id=p.id where lower(u.email)='contabilidade.rubenrodrigues@gmail.com' and (p.disabled_at is not null or p.deleted_at is not null)) then 'O perfil do contabilista esta bloqueado ou eliminado. Reveja o estado na Gestao.'
  when exists(select 1 from public.staff_users s join auth.users u on u.id=s.user_id where lower(u.email)='contabilidade.rubenrodrigues@gmail.com' and not s.active) then 'O acesso de gestao foi desativado no banco. Nao foi reativado automaticamente.'
  else 'Conta confirmada. O acesso de contabilista sera verificado e recuperado ao entrar.' end as conta_gestao;
 `;
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- await writeFile(new URL('../supabase/install.sql',import.meta.url),await buildInstallSql());
- await writeFile(new URL('../supabase/upgrade-005-007.sql',import.meta.url),await buildUpgradeSql());
- await writeFile(new URL('../supabase/update-current.sql',import.meta.url),await buildCurrentUpgradeSql());
+ await writeFile(new URL('../db/install.sql',import.meta.url),await buildInstallSql());
+ await writeFile(new URL('../db/upgrade-005-007.sql',import.meta.url),await buildUpgradeSql());
+ await writeFile(new URL('../db/update-current.sql',import.meta.url),await buildCurrentUpgradeSql());
  console.log('Instalacao e ficheiros de atualizacao SQL atualizados.');
 }

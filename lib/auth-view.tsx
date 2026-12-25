@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { configuration } from './supabase';
+import { configuration } from './base-de-dados';
 import a from './auth-view.module.css';
 
 type Props = {

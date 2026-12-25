@@ -1,0 +1,11 @@
+.git
+.next
+node_modules
+.claude
+.env*
+.vercel
+tests
+*.md
+*.tsbuildinfo
+vercel.json
+.DS_Store

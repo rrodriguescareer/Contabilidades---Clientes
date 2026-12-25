@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
-const sql=await readFile(new URL('../supabase/install.sql',import.meta.url),'utf8');
+const sql=await readFile(new URL('../db/install.sql',import.meta.url),'utf8');
 const STAFF='30000000-0000-4000-8000-000000000001',CLIENTE='30000000-0000-4000-8000-000000000002';
 
 async function preparar(){
@@ -144,7 +144,7 @@ test('as permissões: nada para quem não tem sessão, o servidor só no servido
  try{
   assert.equal((await um(db,"select count(*)::int as n from pg_proc p where p.pronamespace='public'::regnamespace and (p.proname like 'secretaria\\_%' or p.proname='portal_pendencias') and has_function_privilege('anon',p.oid,'execute')")).n,0);
   const so=(await db.query("select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'secretaria\\_%' and has_function_privilege('authenticated',p.oid,'execute') order by 1")).rows.map(x=>x.proname);
-  for(const f of ['secretaria_tarefas','secretaria_reservar_envio','secretaria_envio_resultado','secretaria_entrega','secretaria_doc_registar','secretaria_doc_concluir','secretaria_registar','secretaria_chave_valida'])assert.ok(!so.includes(f),f);
+  for(const f of ['secretaria_tarefas','secretaria_reservar_envio','secretaria_envio_resultado','secretaria_entrega','secretaria_doc_registar','secretaria_doc_concluir','secretaria_registar'])assert.ok(!so.includes(f),f);
   assert.deepEqual((await db.query("select tablename from pg_tables where schemaname='public' and tablename like 'secretaria\\_%' and not rowsecurity")).rows,[]);
   await como(db,CLIENTE);
   await assert.rejects(db.query('select public.secretaria_painel()'),/Sem acesso/);

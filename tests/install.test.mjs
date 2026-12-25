@@ -15,13 +15,13 @@ async function fixture(){
  alter table storage.objects enable row level security;grant select,insert on storage.objects to authenticated;`);
  return db;
 }
-const sql=await readFile(new URL('../supabase/install.sql',import.meta.url),'utf8');
+const sql=await readFile(new URL('../db/install.sql',import.meta.url),'utf8');
 test('published installation contains the current migrations',async()=>assert.equal(sql,await buildInstallSql()));
 test('one initial installation creates the complete schema and supports approval',async()=>{
  const db=await fixture();
  try{
   await db.exec(sql);
-  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='public'")).rows[0].n,66);
+  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='public'")).rows[0].n,65);
   assert.deepEqual((await db.query("select tablename from pg_tables where schemaname='public' and not rowsecurity")).rows,[]);
   assert.equal((await db.query("select public from storage.buckets where id='irs-documents'")).rows[0].public,false);
   const staff='20000000-0000-4000-8000-000000000001',client='20000000-0000-4000-8000-000000000002';

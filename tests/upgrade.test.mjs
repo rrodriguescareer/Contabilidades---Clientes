@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {buildUpgradeSql,buildCurrentUpgradeSql} from '../scripts/build-install.mjs';
-const upgrade=await readFile(new URL('../supabase/upgrade-005-007.sql',import.meta.url),'utf8');
-const current=await readFile(new URL('../supabase/update-current.sql',import.meta.url),'utf8');
+const upgrade=await readFile(new URL('../db/upgrade-005-007.sql',import.meta.url),'utf8');
+const current=await readFile(new URL('../db/update-current.sql',import.meta.url),'utf8');
 test('published upgrade matches the new migration sources',async()=>assert.equal(upgrade,await buildUpgradeSql()));
 test('current upgrade matches all pending migration sources',async()=>assert.equal(current,await buildCurrentUpgradeSql()));
 test('upgrading the installed v1 preserves clients, originals, invoices and legal history',async()=>{
@@ -17,7 +17,7 @@ test('upgrading the installed v1 preserves clients, originals, invoices and lega
   create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
   create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text not null);
   alter table storage.objects enable row level security;grant select,insert on storage.objects to authenticated;`);
-  for(const name of ['202610230001_core.sql','202610230002_legal_acceptances.sql','202610230003_production_legal_version.sql','202610230004_annual_cases.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
+  for(const name of ['202610230001_core.sql','202610230002_legal_acceptances.sql','202610230003_production_legal_version.sql','202610230004_annual_cases.sql'])await db.exec(await readFile(new URL('../db/migrations/'+name,import.meta.url),'utf8'));
   const staff='40000000-0000-4000-8000-000000000001',client='40000000-0000-4000-8000-000000000002';
   for(const id of [staff,client])await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',[id,id===staff?'contabilidade.rubenrodrigues@gmail.com':'existing@example.com',JSON.stringify({full_name:'Existing client',birth_date:'1980-01-01',nif:'123456789',terms_accepted:true,terms_version:'2026-10-23.2',privacy_version:'2026-10-23.2'})]);
   await db.query('insert into public.staff_users(user_id) values($1)',[staff]);await db.query("select set_config('request.jwt.claim.sub',$1,false)",[staff]);
@@ -66,7 +66,7 @@ test('current upgrade can install all pending changes starting at 004 and can be
   create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
   create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text not null);
   alter table storage.objects enable row level security;grant select,insert on storage.objects to authenticated;`);
-  for(const name of ['202610230001_core.sql','202610230002_legal_acceptances.sql','202610230003_production_legal_version.sql','202610230004_annual_cases.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
+  for(const name of ['202610230001_core.sql','202610230002_legal_acceptances.sql','202610230003_production_legal_version.sql','202610230004_annual_cases.sql'])await db.exec(await readFile(new URL('../db/migrations/'+name,import.meta.url),'utf8'));
   const first=await db.exec(current);assert.match(first.at(-1).rows[0].conta_gestao,/Falta criar a conta/);
   await db.exec(current);
   assert.ok((await db.query("select to_regprocedure('public.get_portal_context()') as function")).rows[0].function);

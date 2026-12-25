@@ -40,7 +40,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
       <Avisos erro={parametros.erro} />
 
       {error ? (
-        <p className="aviso aviso-atencao">Os indicadores precisam da atualização SQL mais recente no Supabase.</p>
+        <p className="aviso aviso-atencao">Os indicadores precisam da atualização mais recente da base de dados.</p>
       ) : (
         <div className={e.indicadores}>
           {indicadores.map(([rotulo, valor, destino]) => {

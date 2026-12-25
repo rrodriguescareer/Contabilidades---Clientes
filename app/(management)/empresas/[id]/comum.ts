@@ -1,9 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Cliente } from '@/lib/bd';
 
 /* O que as abas da ficha de uma empresa partilham. */
 
 export type Contexto = {
-  client: SupabaseClient;
+  client: Cliente;
   id: string;
   hoje: string;
   mes: string;

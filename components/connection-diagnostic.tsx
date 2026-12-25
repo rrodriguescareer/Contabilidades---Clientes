@@ -1,8 +1,7 @@
 'use client';
 import { useState } from 'react';
 
-/* Mede o caminho completo até ao Supabase a partir desta aplicação.
-   Serve para confirmar que as funções correm mesmo ao lado da base de dados. */
+/* Mede o caminho completo até à base de dados a partir deste browser. */
 export default function DiagnosticoLigacao() {
   const [ocupado, definirOcupado] = useState(false);
   const [resultado, definirResultado] = useState('');
@@ -16,7 +15,7 @@ export default function DiagnosticoLigacao() {
       const dados = await resposta.json();
       if (typeof dados.authentication_ms !== 'number') throw new Error();
       definirResultado(
-        `Pedido completo ${Math.round(performance.now() - inicio)} ms · autorização no servidor ${dados.authentication_ms} ms · região ${dados.region}`,
+        `Pedido completo ${Math.round(performance.now() - inicio)} ms · autorização no servidor ${dados.authentication_ms} ms`,
       );
     } catch {
       definirResultado('Não foi possível medir a ligação.');

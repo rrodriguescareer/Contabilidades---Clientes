@@ -1,12 +1,12 @@
--- INSTALACAO INICIAL: executar o ficheiro completo no SQL Editor do Supabase.
+-- ESQUEMA COMPLETO num so ficheiro, para os testes e para consulta.
+-- Numa base verdadeira quem aplica as migracoes e scripts/migrar.mjs.
 -- Gerado por npm run db:bundle. Inclui todas as migracoes, numa unica transacao.
--- Para uma instalacao existente, aplicar apenas as migracoes pendentes.
 begin;
 do $preflight$
 declare existing_table text;
 begin
  if to_regclass('auth.users') is null or to_regclass('storage.objects') is null then
-  raise exception 'Abra o SQL Editor do projeto Supabase correto; faltam Auth ou Storage.';
+  raise exception 'Falta a base (db/base.sql): os esquemas auth e storage.';
  end if;
  select name into existing_table from unnest(array[
   'profiles','staff_users','client_accounts','account_access','people','irs_cases','case_people',
@@ -9182,6 +9182,62 @@ create policy resource_delete on public.income_records for delete to authenticat
 -- usa uma expressão e não a cobre): apagar uma empresa percorria a tabela toda.
 
 create index if not exists secretaria_modelos_empresa on public.secretaria_modelos(company_id);
+
+-- Source: 202612250072_servidor_proprio.sql
+-- A base passou do Supabase para o servidor próprio.
+--
+-- A tarefa horária da Secretária deixou de ser chamada pela base (pg_cron e
+-- pg_net): é o Coolify que a corre dentro da aplicação de gestão
+-- (scripts/tarefas.mjs), com um pedido assinado pela chave da aplicação. A
+-- chave antiga e a função que a conferia já não servem para nada.
+
+drop function if exists public.secretaria_chave_valida(text);
+drop table if exists public.secretaria_chave;
+
+-- Source: 202612250073_residencia_fiscal.sql
+-- Terminar o registo falhava sempre a meio.
+--
+-- O parâmetro rep_email tem o mesmo nome de uma coluna de profiles e a função
+-- parava com «column reference is ambiguous». Os dados pessoais já estavam
+-- guardados, mas a residência fiscal e a senha das Finanças perdiam-se, e a
+-- pessoa voltava ao mesmo ecrã sem explicação. Num nome repetido, vale o
+-- parâmetro.
+
+create or replace function public.guardar_residencia_fiscal(
+  residencia text,
+  rep_nome text default null,
+  rep_contribuinte text default null,
+  rep_email text default null,
+  rep_telefone text default null
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_variable
+begin
+  if auth.uid() is null then
+    raise exception 'Not authorized' using errcode = '42501';
+  end if;
+  if residencia is null or residencia not in ('continente','acores','madeira','ue','fora_ue') then
+    raise exception 'Indique a residencia fiscal.';
+  end if;
+  if residencia = 'fora_ue'
+     and (nullif(trim(coalesce(rep_nome,'')),'') is null
+          or nullif(trim(coalesce(rep_contribuinte,'')),'') is null
+          or (nullif(trim(coalesce(rep_email,'')),'') is null
+              and nullif(trim(coalesce(rep_telefone,'')),'') is null)) then
+    raise exception 'Fora da UE e obrigatorio indicar o representante fiscal e um contacto.';
+  end if;
+
+  update public.profiles
+     set tax_residence = residencia,
+         rep_name = case when residencia = 'fora_ue' then nullif(trim(rep_nome),'') end,
+         rep_nif = case when residencia = 'fora_ue' then nullif(trim(rep_contribuinte),'') end,
+         rep_email = case when residencia = 'fora_ue' then nullif(trim(rep_email),'') end,
+         rep_phone = case when residencia = 'fora_ue' then nullif(trim(rep_telefone),'') end
+   where id = auth.uid();
+end $$;
 
 commit;
 select 'Instalacao concluida: estrutura IRS e Gestao criada.' as resultado;

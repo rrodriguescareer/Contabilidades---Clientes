@@ -1,9 +1,11 @@
 import 'server-only';
-import {createClient} from '@supabase/supabase-js';
-import {configuration} from './public-config';
-export function adminConfigured(){return Boolean(configuration()&&(process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY));}
-export function adminClient(){
- const config=configuration(),key=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;
- if(!config||!key)throw new Error('Serviço administrativo indisponível.');
- return createClient(config.url,key,{auth:{autoRefreshToken:false,persistSession:false}});
+import { baseConfigurada, clienteDoServidor } from './bd';
+
+export const adminConfigured = () => baseConfigurada();
+
+/** O servidor a agir por si, sem as regras de acesso de uma pessoa. Só depois
+    de confirmar quem pede. */
+export function adminClient() {
+  if (!baseConfigurada()) throw new Error('Serviço administrativo indisponível.');
+  return clienteDoServidor();
 }

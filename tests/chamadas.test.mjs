@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {PGlite} from '@electric-sql/pglite';
 
 /* Cada chamada à base de dados feita pelas três aplicações tem de existir e de
-   ter a permissão de que precisa, com os privilégios por omissão do Supabase.
+   ter a permissão de que precisa, com os privilégios por omissão da base (db/base.sql).
    Foi assim que escaparam os botões «Remover» do portal IRS: a função e a
    tabela existiam, a permissão não, e o cliente via um erro em inglês. */
 
@@ -15,7 +15,7 @@ const APPS=['irs-2026','gestao-clientes','empresas'];
 const existe=async p=>access(p).then(()=>true,()=>false);
 async function* fontes(d){
  for(const e of await readdir(d,{withFileTypes:true})){
-  if(['node_modules','.next','tests','.git','scripts'].includes(e.name))continue;
+  if(['node_modules','.next','tests','.git','scripts','bd'].includes(e.name))continue;
   const p=join(d,e.name);
   if(e.isDirectory())yield* fontes(p);else if(/\.tsx?$/.test(e.name))yield p;
  }
@@ -34,7 +34,7 @@ test('todas as chamadas à base existem e têm permissão',async t=>{
   alter table storage.objects enable row level security;grant select,insert on storage.objects to authenticated;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;`);
-  await db.exec(await readFile(join(raiz,'gestao-clientes/supabase/install.sql'),'utf8'));
+  await db.exec(await readFile(join(raiz,'gestao-clientes/db/install.sql'),'utf8'));
 
   const funcoes=new Map(),tabelas=new Map();
   for(const r of (await db.query(`select p.proname n,bool_or(has_function_privilege('authenticated',p.oid,'execute')) a,bool_or(has_function_privilege('service_role',p.oid,'execute')) s,bool_or(has_function_privilege('anon',p.oid,'execute')) anon from pg_proc p where p.pronamespace='public'::regnamespace group by 1`)).rows)funcoes.set(r.n,r);

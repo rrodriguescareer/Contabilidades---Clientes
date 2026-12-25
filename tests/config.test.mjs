@@ -1,12 +1,26 @@
+import './apoio/ts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {configuration} from '../lib/public-config.ts';
-const names=['NEXT_PUBLIC_SUPABASE_URL','SUPABASE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','NEXT_PUBLIC_SUPABASE_ANON_KEY','SUPABASE_PUBLISHABLE_KEY','SUPABASE_ANON_KEY'];
-const jwt=role=>'header.'+Buffer.from(JSON.stringify({role})).toString('base64url')+'.test-fixture-only';
-function run(env,check){const saved=Object.fromEntries([...names,'NODE_ENV'].map(n=>[n,process.env[n]]));try{names.forEach(n=>delete process.env[n]);Object.assign(process.env,{NODE_ENV:'production'},env);check(configuration());}finally{for(const[name,value]of Object.entries(saved))if(value===undefined)delete process.env[name];else process.env[name]=value;}}
-test('no configured credentials returns no live connection',()=>run({},config=>assert.equal(config,null)));
-test('public integration aliases and REST URL normalize correctly',()=>run({SUPABASE_URL:'https://example.supabase.co/rest/v1/',SUPABASE_ANON_KEY:jwt('anon')},config=>{assert.equal(config.url,'https://example.supabase.co');assert.ok(config.key)}));
-test('publishable key configuration is accepted',()=>run({NEXT_PUBLIC_SUPABASE_URL:'https://example.supabase.co',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test_fixture_only'},config=>assert.ok(config)));
-test('privileged legacy key is rejected',()=>run({SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:jwt('service_role')},config=>assert.equal(config,null)));
-test('secret key is rejected even under public variable name',()=>run({NEXT_PUBLIC_SUPABASE_URL:'https://example.supabase.co',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_secret_test_fixture_only'},config=>assert.equal(config,null)));
-test('malformed key and insecure production URL are rejected',()=>{run({SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:'not-a-key'},config=>assert.equal(config,null));run({SUPABASE_URL:'http://example.com',SUPABASE_ANON_KEY:jwt('anon')},config=>assert.equal(config,null));});
+const { configuration } = await import('../lib/public-config.ts');
+const { COOKIE, opcoesDoCookie } = await import('../lib/sessao-cookie.ts');
+
+const com = (valor, ver) => {
+  const antes = process.env.DATABASE_URL;
+  if (valor === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = valor;
+  try { ver(configuration()); } finally { if (antes === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = antes; }
+};
+test('sem DATABASE_URL a aplicação sabe que não tem base', () => com(undefined, (c) => assert.equal(c, false)));
+test('só um endereço de PostgreSQL conta', () => {
+  com('postgres://rr_app:x@base:5432/rr', (c) => assert.equal(c, true));
+  com('postgresql://rr_app:x@base/rr', (c) => assert.equal(c, true));
+  com('https://exemplo.pt', (c) => assert.equal(c, false));
+});
+test('o cookie da sessão não é lido por scripts nem enviado por outros sites', () => {
+  const o = opcoesDoCookie('localhost:3000');
+  assert.equal(o.httpOnly, true); assert.equal(o.sameSite, 'lax'); assert.equal(o.path, '/');
+  assert.equal(o.domain, undefined);
+  assert.match(COOKIE, /rr_/);
+});
+test('a sessão da gestão nunca sai do seu endereço', () => {
+  assert.equal(opcoesDoCookie('gestao.rr-contabilidade.com').domain, undefined);
+});

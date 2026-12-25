@@ -50,9 +50,9 @@ export default async function Configuracao({ searchParams }: { searchParams: Pro
               <Estado pronto={cifragemPronta} sim="Cifragem configurada" nao="Cifragem por configurar" />
             </div>
             <p className="pequeno suave">
-              Nas duas aplicações Vercel, configure a mesma <code>INTEGRATION_ENCRYPTION_KEY</code> com 64
-              caracteres hexadecimais, além de <code>SUPABASE_SECRET_KEY</code>. A chave de cifragem é gerada uma
-              única vez e nunca mais substituída depois de haver credenciais guardadas.
+              As três aplicações usam no Coolify a mesma <code>INTEGRATION_ENCRYPTION_KEY</code>, com 64
+              caracteres hexadecimais. É gerada uma única vez e não pode ser substituída depois de haver
+              credenciais guardadas: guarde uma cópia fora do servidor.
             </p>
             <p className="pequeno suave">
               Nunca ponha chaves secretas em variáveis com prefixo <code>NEXT_PUBLIC</code>.
@@ -68,9 +68,9 @@ export default async function Configuracao({ searchParams }: { searchParams: Pro
             acessos de contabilista e de empresas são atribuídos por si em Utilizadores e Empresas.
           </p>
           <p className="suave">
-            Configure o remetente RR no SMTP do Supabase e o template de confirmação com o assunto{' '}
-            <strong>RR - IRS - Ativação da Sua Conta</strong>. Depois de validar os emails, defina{' '}
-            <code>AUTH_EMAIL_BRANDING_READY=true</code> nas duas aplicações Vercel.
+            Os emails da conta (confirmar, recuperar, convidar e mudar de endereço) saem pelo Resend, com o
+            domínio rr-contabilidade.com. O registo e a recuperação só abrem com{' '}
+            <code>AUTH_EMAIL_BRANDING_READY=true</code>.
           </p>
         </div>
       </Secao>

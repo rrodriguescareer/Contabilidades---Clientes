@@ -45,7 +45,7 @@ export async function guardarCegidEmpresa(form: FormData) {
   const oauth = texto(form, 'oauth_url'), api = texto(form, 'api_url');
   if (!identificador || !segredo || identificador.length > 500 || segredo.length > 2000) voltar(id, 'erro', 'Indique o identificador e o segredo da API desta empresa.');
   if ((oauth && !url(oauth)) || (api && !url(api))) voltar(id, 'erro', 'Os endereços do Cegid têm de começar por https://.');
-  if (!adminConfigured()) voltar(id, 'erro', 'Falta a chave de serviço do Supabase nesta aplicação.');
+  if (!adminConfigured()) voltar(id, 'erro', 'Falta a ligação à base de dados nesta aplicação.');
   const { data: existe } = await client.from('companies').select('id').eq('id', id).maybeSingle();
   if (!existe) voltar(id, 'erro', 'Empresa indisponível.');
   try {
@@ -68,7 +68,7 @@ export async function testarCegid(form: FormData) {
 
 export async function apagarCegid(form: FormData) {
   const { user, id } = await empresaDoForm(form);
-  if (!adminConfigured()) voltar(id, 'erro', 'Falta a chave de serviço do Supabase nesta aplicação.');
+  if (!adminConfigured()) voltar(id, 'erro', 'Falta a ligação à base de dados nesta aplicação.');
   await apagarCredenciaisEmpresa(id);
   await adminClient().from('management_audit').insert({ actor_id: user.id, action: 'company_credentials_removed:' + id });
   voltar(id, 'mensagem', 'Credenciais do Cegid apagadas desta empresa.');

@@ -142,7 +142,7 @@ async function token(empresa: string, cofre: CofreEmpresa) {
 
 /** Confirma que as credenciais servem: autentica e lista os exercícios. */
 export async function testarCegidEmpresa(empresa: string): Promise<{ ok: true; exercicios: string[] } | { ok: false; erro: string }> {
-  if (!adminConfigured()) return { ok: false, erro: 'Falta a chave de serviço do Supabase nesta aplicação.' };
+  if (!adminConfigured()) return { ok: false, erro: 'Falta a ligação à base de dados nesta aplicação.' };
   try {
     const cofre = await token(empresa, await lerCofre(empresa));
     const r = await fetch(`${api(cofre)}/fiscal_years_list`, {

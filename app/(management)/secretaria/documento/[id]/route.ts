@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ownerSession } from '@/lib/auth';
 import { adminClient } from '@/lib/admin-client';
 import { uuid } from '@/lib/data';
+import { irPara } from '@/lib/ir-para';
 
 /* Abre um documento recebido, com um endereço que dura dois minutos. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,5 +13,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!data) return new NextResponse('Documento indisponível.', { status: 404 });
   const { data: url } = await adminClient().storage.from('empresas-documentos').createSignedUrl(data.caminho, 120);
   if (!url?.signedUrl) return new NextResponse('Documento indisponível.', { status: 404 });
-  return NextResponse.redirect(url.signedUrl);
+  return irPara(url.signedUrl);
 }

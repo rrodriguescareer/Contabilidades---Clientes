@@ -1,5 +1,5 @@
 import 'server-only';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Cliente } from './bd';
 import { hojeLisboa, limiteDoPeriodo, type ClienteResumo, type Periodo } from './secretaria';
 
 /* O resumo de entrega por cliente.
@@ -8,7 +8,7 @@ import { hojeLisboa, limiteDoPeriodo, type ClienteResumo, type Periodo } from '.
  * os períodos» não há período de referência: um cliente sem processo em curso
  * aparecia sempre «Em dia», mesmo com documentos de há meses por entregar.
  * Aqui o prazo passa a contar a partir do documento em falta mais antigo. */
-export async function clientesResumo(client: SupabaseClient, periodo: Pick<Periodo, 'modo' | 'desde' | 'ate'>): Promise<ClienteResumo[]> {
+export async function clientesResumo(client: Cliente, periodo: Pick<Periodo, 'modo' | 'desde' | 'ate'>): Promise<ClienteResumo[]> {
   const { data } = await client.rpc('secretaria_clientes_resumo', { desde: periodo.desde, ate: periodo.ate });
   const lista = (data ?? []) as ClienteResumo[];
   if (periodo.modo !== 'todos' || !lista.some((c) => !c.processo && c.em_falta > 0)) return lista;

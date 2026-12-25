@@ -1,12 +1,12 @@
 import 'server-only';
 import {cache} from 'react';
 import {redirect} from 'next/navigation';
-import {configuration,supabase} from './supabase';
+import {configuration,baseDeDados} from './base-de-dados';
 import {IS_MANAGEMENT} from './app';
 import {portalContext} from './portal-context';
 export const identity=cache(async function identity(){
  if(!configuration())redirect('/entrar');
- const client=await supabase();
+ const client=await baseDeDados();
  // getSession only retrieves the token. PostgREST validates its signature and expiry.
  // get_portal_context derives the identity from auth.uid(), never from cookie metadata.
  const {data:stored,error}=await client.auth.getSession();
@@ -19,7 +19,7 @@ export const identity=cache(async function identity(){
 });
 export const session=cache(async function session(){
  const current=await identity();
- if(IS_MANAGEMENT&&!current.context.is_staff)redirect('/entrar?erro=A%20conta%20está%20autenticada,%20mas%20não%20tem%20autorização%20de%20gestão.%20Verifique%20a%20configuração%20do%20contabilista%20no%20Supabase.');
+ if(IS_MANAGEMENT&&!current.context.is_staff)redirect('/entrar?erro=A%20conta%20está%20autenticada,%20mas%20não%20tem%20autorização%20de%20gestão.%20Verifique%20a%20configuração%20do%20contabilista.');
  if(!IS_MANAGEMENT){
   if(current.context.is_staff){const url=process.env.NEXT_PUBLIC_GESTAO_URL;if(url&&/^https:\/\//.test(url))redirect(url);redirect('/contabilista');}
   if(!current.context.legal_accepted)redirect('/aceitar-termos');
