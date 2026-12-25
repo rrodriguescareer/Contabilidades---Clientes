@@ -373,6 +373,29 @@ test('production registration, administration, quotations, checkout and private 
    await actor(ids.staff);await db.query('select public.set_staff_access($1,false)',[professional]);
    await actor(professional);assert.equal((await db.query('select * from public.irs_cases')).rows.length,0);
   });
+  await t.test('a tax number alone deletes and moves nothing, and a conflict before onboarding reaches the office',async()=>{
+   const novo='30000000-0000-4000-8000-000000000009';
+   await db.exec('reset role');await db.query('insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values($1,$2,$3,$4)',[novo,'novo@example.com',new Date(),JSON.stringify({terms_accepted:true,terms_version:'2026-10-28.1',privacy_version:'2026-10-28.1'})]);
+   for(const papel of ['authenticated','service_role','anon']){
+    await actor(novo,papel);
+    for(const f of ["apagar_conta_do_nif('223456789','APAGAR')","preparar_migracao_do_agregado('223456789')","concluir_migracao_do_agregado('223456789','MIGRAR')"]){
+     await assert.rejects(db.query(`select public.${f}`),{code:'42501',message:/permission denied for function/},`${papel}: ${f}`);
+    }
+   }
+   await actor(novo);
+   assert.equal((await db.query('select * from public.account_access where user_id=$1',[novo])).rows.length,0);
+   for(let i=0;i<2;i++)await db.query("select public.alertar_conflito_de_nif('223456789','conta')");
+   await assert.rejects(db.query("select public.alertar_conflito_de_nif('223456789','outro')"),{code:'22023'});
+   assert.equal((await db.query('select * from public.task_alerts')).rows.length,0);
+   await actor(ids.staff);
+   const lista=(await db.query("select public.espaco_gabinete('alertas') as r")).rows[0].r.alertas;
+   const meus=lista.filter(x=>x.cliente==='novo@example.com');
+   assert.equal(meus.length,1);assert.equal(meus[0].tipo,'nif_conta');assert.equal(meus[0].processo,null);
+   assert.ok(lista.length>1,'os alertas com conta continuam na lista');
+   assert.equal(lista.length,(await db.query('select public.contagens_do_gabinete() as c')).rows[0].c.alertas);
+   await db.query('select public.eliminar_utilizador($1)',[novo]);
+   assert.equal((await db.query('select * from public.task_alerts where user_id=$1',[novo])).rows.length,0);
+  });
   await t.test('full deletion removes the owned account and everything hanging from it, confirmed or not',async()=>{
    await actor(ids.staff);
    const before=(await db.query('select count(*)::int as n from public.client_accounts')).rows[0].n;
