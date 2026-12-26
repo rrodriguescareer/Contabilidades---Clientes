@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "next": "16.4.6",
+    "next": "16.5.2",
     "pg": "^8.23.1",
     "qrcode-generator": "^2.0.4",
     "react": "19.3.1",
